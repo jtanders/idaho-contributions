@@ -52,3 +52,13 @@ body{margin:0;background:#f7f7f7;color:var(--fg);line-height:1.4;font-family:"Be
 @media print{.ic-shelf,.ic-btn,.ic-link,.ic-tabs{display:none}}
 .ic-map{position:relative}
 @media(min-width:521px){.ic-idaho .ic-size{position:absolute;right:0;top:0;flex-direction:column;align-items:flex-start;gap:8px}}
+.ic-main{display:flex;gap:2px;border-bottom:2px solid #3f74b0;margin-bottom:12px;overflow-x:auto}.ic-main button{font:inherit;font-size:15px;padding:10px 22px;background:none;border:0;color:#444;cursor:pointer;white-space:nowrap}.ic-main button:hover{background:#e9eef4}.ic-main button[aria-selected=true]{background:#3f74b0;color:#fff}
+.ic-sec{font-size:17px;font-weight:400;margin:10px 0 0}
+.ic-vs{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr);gap:0 12px;align-items:center;padding:3px 6px;cursor:pointer;border-left:3px solid transparent}.ic-vs:hover{background:#eef3f8}.ic-vs.ic-on{background:#f1f1ee;border-left-color:#555}.ic-vsh,.ic-vsh:hover{color:var(--mut);font-size:12px;cursor:default;background:none}.ic-vs>.ic-l{margin-right:-12px}
+.ic-half{display:flex;align-items:center;gap:6px;height:20px;font-variant-numeric:tabular-nums}.ic-half i{height:15px;flex:none}.ic-l{justify-content:flex-end;border-right:1px solid #999}.ic-half.ic-r{margin-left:1px}
+.ic-detail{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px}.ic-sides{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}.ic-sideh{padding-bottom:6px;margin-bottom:5px;border-bottom:1px solid #ddd}.ic-sides .ic-row{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 54px}
+.ic-cols{columns:2;column-gap:28px}.ic-cols .ic-row{break-inside:avoid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.4fr) 58px}
+@media(max-width:900px){.ic-detail{grid-template-columns:minmax(0,1fr)}.ic-cols{columns:1}.ic-main button{padding:10px 14px}}
+@media(max-width:520px){.ic-sides{grid-template-columns:minmax(0,1fr)}.ic-vs{grid-template-columns:1fr 1fr}.ic-vs>:first-child{grid-column:1/-1}.ic-vs>.ic-l{margin-right:0}}
+.ic-longname{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 58px}.ic-longname.ic-tick{grid-template-columns:16px minmax(0,1.3fr) minmax(0,1fr) 58px}
+@media(max-width:520px){.ic-vs>.ic-l{margin-right:-12px}.ic-row.ic-longname{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 54px}.ic-row.ic-longname.ic-tick{grid-template-columns:16px minmax(0,1.4fr) minmax(0,1fr) 54px}}

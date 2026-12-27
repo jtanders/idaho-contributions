@@ -1,6 +1,6 @@
 """Turns the downloaded files into site/contributions.json.
 Usage: python scripts/build.py <folder from fetch.py> <output json>"""
-import pandas as pd,glob,json,sys,re
+import pandas as pd,glob,io,json,os,sys,re
 from collections import Counter,defaultdict
 D,OUT=sys.argv[1:3]
 d=pd.concat([pd.read_csv(f,dtype=str,encoding='utf-8-sig') for f in sorted(glob.glob(D+'/20*.csv'))]).fillna('')
@@ -23,6 +23,28 @@ def pick(i,e,ty):   # a candidate can run in several years: use the campaign the
   r=regs[i];m=[q for q in r if str(q[0])==e] or [q for q in r if q[0]>=ty] or r[-1:]
   return m[0]
 com={str(c['filerEntityID']):c for c in json.load(open(D+'/Committees.json'))}
+# Ballot measures: the spending files say which measure an expense was for, and whether to support or oppose it
+RULES=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'measures.json'),encoding='utf-8'))
+def spending(p):
+  b=open(p,'rb').read()
+  try: t=b.decode('utf-8-sig')
+  except UnicodeDecodeError: t=b.decode('cp1252','replace')   # the state's files don't all use the same encoding
+  s=pd.read_csv(io.StringIO(t),dtype=str,on_bad_lines='skip').fillna('');s.columns=s.columns.str.strip();s['year']=int(p[-8:-4]);return s
+sp=pd.concat([spending(p) for p in sorted(glob.glob(D+'/spending-20*.csv'))])
+money=lambda s:pd.to_numeric(s.str.replace(r'[$,()]','',regex=True),errors='coerce').fillna(0)
+sp['amt']=money(sp['Transaction Amount']);sp['part']=money(sp['Amount Applied']);sp['m']=sp['Measure Supported/Opposed'].map(clean)
+squash=lambda s:re.sub(r'\W','',s.lower())
+people={squash(c[k]) for c in json.load(open(D+'/Candidates.json')) for k in ('filerName','firstNameLastName','firstMiddleLastName') if c.get(k)}
+bm=sp[(sp.m!='')&(sp['Candidate Office Sought'].str.strip()=='')&(sp['Candidate Supported/Opposed'].str.strip()=='')&~sp.m.isin(RULES['skip'])&~sp.m.map(squash).isin(people)].drop_duplicates(['Transaction Id','m']).copy()
+def tidy(n,y): return next((new for pat,yr,new in RULES['names'] if yr in (None,y) and re.search(pat,n,re.I)),n)
+bm['m']=[tidy(n,y) for n,y in zip(bm.m,bm.year)]
+MS=list(bm.groupby('m').part.sum().sort_values(ascending=False).index)
+SPENT=[[MS.index(r['m']),clean(r['Filing Entity Name']),{'Support':1,'Oppose':-1}.get(r['Stance'].strip(),0),int((pd.to_datetime(r['Transaction Date'],format='%m/%d/%Y')-pd.Timestamp('2024-01-01')).days),int(round(r['part']*100))] for r in bm.to_dict('records')]
+once=sp[~sp['Transaction Type'].isin(['Debt','Outstanding Debt','Return Expenditure'])].drop_duplicates('Transaction Id').groupby('Filing Entity ID').amt.sum()
+focus=bm.groupby('Filing Entity ID').part.sum()/once
+MAIN={i:g.groupby('m').part.sum().idxmax() for i,g in bm.groupby('Filing Entity ID')}
+MAIN={**RULES['measure_for'],**MAIN}
+ballot={i for i,v in focus.items() if v>=RULES['focus_share']}|set(RULES['committees'])
 def filer(r,ty):
   i,e=r['Filing Entity ID'],r['Election Year']
   if r['Registration Type']=='Candidate':
@@ -32,7 +54,7 @@ def filer(r,ty):
   else:
     c=com[i];key=('m',i)
     if key not in fi:
-      fi[key]=len(F);F.append([clean(c['filerName']),'Party committees' if r['Registration Type']=='Central Committee' else 'PACs','','',(c['politicalParty'] or 'Non-Partisan').replace(' Party',''),0])
+      fi[key]=len(F);F.append([clean(c['filerName']),'Party committees' if r['Registration Type']=='Central Committee' else 'Ballot measures' if i in ballot else 'PACs','',MAIN.get(i,'') if i in ballot and r['Registration Type']!='Central Committee' else '',(c['politicalParty'] or 'Non-Partisan').replace(' Party',''),0])
   return fi[key]
 T=['Person','Company','Candidate','Political Committee','Central Committee','Self','Unitemized']
 N={};names=[];cols={k:[] for k in 'fdtcki'}
@@ -50,8 +72,8 @@ for r in d.to_dict('records'):
 top=lambda c:c.most_common(1)[0][0]
 donors=[[top(n[0]),*top(n[1]),top(n[2])] for n in names]
 info=json.load(open(D+'/info.json'))
-o={'asOf':info['extracted'][:10],'years':info['years'],'types':T,'filers':F,'donors':donors,'tx':cols}
+o={'asOf':info['extracted'][:10],'years':info['years'],'types':T,'filers':F,'donors':donors,'tx':cols,'measures':MS,'spent':SPENT}
 if len(d)<200000: sys.exit('Far fewer records than expected; not replacing the data')
 json.dump(o,open(OUT,'w'),separators=(',',':'),ensure_ascii=False)
 s=pd.DataFrame(cols);g=s.groupby(s.f.map(lambda i:F[i][1])).c.sum()/100
-print('raw',raw,'kept',len(s),'filers',len(F),'donors',len(donors));print(g.to_string());print('kinds',(s.groupby('k').c.sum()/100).to_dict())
+print('raw',raw,'kept',len(s),'filers',len(F),'donors',len(donors));print(g.to_string());print('measures',len(MS),'spending rows',len(SPENT),'total',round(sum(r[4] for r in SPENT)/100,2));print('kinds',(s.groupby('k').c.sum()/100).to_dict())

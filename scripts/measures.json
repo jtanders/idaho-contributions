@@ -1,0 +1,37 @@
+{
+  "_help": "names: tidy names for ballot measures. Each rule is [pattern, year the spending was reported or null for any, name shown]; first match wins, unmatched names are shown as filed. skip: entries that aren't measures. A PAC counts as a ballot measure committee when at least focus_share of its spending names a measure, or when it is listed under committees (state filing ID: name). measure_for: the measure for a listed committee whose spending records do not name one.",
+  "focus_share": 0.5,
+  "names": [
+    ["top-four|ranked.choice", null, "Proposition 1 (2024): Top-Four Ranked-Choice Voting"],
+    ["reproductive freedom", null, "Proposition 1 (2026): Reproductive Freedom and Privacy Act"],
+    ["^(no on |yes on )?prop(osition)? ?1$", 2024, "Proposition 1 (2024): Top-Four Ranked-Choice Voting"],
+    ["^(no on |yes on )?prop(osition)? ?1$", 2026, "Proposition 1 (2026): Reproductive Freedom and Privacy Act"],
+    ["^hjr ?4\\b", 2026, "HJR 4 (2026): Legislative Authority"],
+    ["^hjr ?6\\b", 2026, "HJR 6 (2026)"],
+    ["^house joint resolution 5$", 2024, "HJR 5 (2024)"],
+    ["hjr ?1\\b", 2024, "HJR 1 (2024)"],
+    ["boise.*clean water and open space", null, "Boise Clean Water and Open Space Levy"],
+    ["^(kc|kootenai county) fire & rescue budget override", null, "Kootenai County Fire & Rescue Budget Override"],
+    ["^blaine county ambulance district", null, "Blaine County Ambulance District Levy"],
+    ["council - manager form", null, "Ketchum Council-Manager Form of Government"],
+    ["^plum[mb]er.worley", null, "Plummer-Worley 44 Levy"]
+  ],
+  "skip": ["Education on voting"],
+  "measure_for": {"3109": "Idaho Medical Cannabis Act (did not qualify for 2026)"},
+  "committees": {
+    "3109": "Natural Medicine Alliance of Idaho PAC",
+    "2785": "Vote Yes The Big Wood River Library District",
+    "2193": "Yes - Middleton School Bond",
+    "4274": "Yes for Students",
+    "2146": "Coeur d Alene Firefighters 2025 G.O. Bond PAC",
+    "2201": "YES for Infrastructure Citizens Committee",
+    "594": "YES for Middleton Schools",
+    "3936": "Idaho Students for Life Ballot PAC",
+    "397": "Vote Yes for Schools",
+    "2163": "Filer Bond Committee",
+    "501": "Kind Idaho Medical Marijuana Consortium, Inc",
+    "1300": "Yes on New East Boise County EMS District",
+    "732": "Idaho City Levy Support Committee",
+    "1298": "Friends of Teton Valley Sports and Wellness Political Committee"
+  }
+}

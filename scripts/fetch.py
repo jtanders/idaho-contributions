@@ -1,4 +1,4 @@
-"""Downloads the public bulk contribution files and the candidate and committee lists from Idaho's Sunshine portal.
+"""Downloads the public bulk contribution and spending files and the candidate and committee lists from Idaho's Sunshine portal.
 Usage: python scripts/fetch.py <output folder>"""
 import json,re,sys,time,urllib.request
 from pathlib import Path
@@ -22,6 +22,9 @@ for y in years:
     data=post('ExportData/GetExportPublicDownloadData',{'transactionTypeCode':'TCON','type':'CSV','filingYear':y,'openInNewTab':False})
     if b'Filing Entity ID' not in data[:200]:sys.exit(f'{y}: the state sent something other than the contribution file')
     (out/f'{y}.csv').write_bytes(data);print(y,len(data))
+    data=post('ExportData/GetExportPublicDownloadData',{'transactionTypeCode':'TEXP','type':'CSV','filingYear':y,'openInNewTab':False})
+    if b'Measure Supported/Opposed' not in data[:900]:sys.exit(f'{y}: the state sent something other than the spending file')
+    (out/f'spending-{y}.csv').write_bytes(data);print('spending',y,len(data))
 for name,path,kind in (('Candidates','GetCandidateDetails','CAN'),('Committees','GetCommitteeDetails',None)):
     d=json.loads(post('PublicFilerDetails/'+path,{'pageNumber':1,'pageSize':10000,**({'filerTypeCode':kind} if kind else {})}))['data']
     if len(d['items'])!=d['totalItems']:sys.exit(f'{name}: got {len(d["items"])} of {d["totalItems"]}')

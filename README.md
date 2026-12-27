@@ -20,6 +20,7 @@ The site refreshes from the state every Monday. To refresh it sooner, use step 5
 - `site/maps.json` and `site/places.json` hold the map outlines and city locations; they don't need updating
 - `scripts/fetch.py` downloads the state's public files
 - `scripts/build.py` matches contributions to districts and leaves out street addresses
+- `scripts/measures.json` tidies ballot measure names and lists committees to treat as ballot measure committees; edit it to move a committee between the PACs and Initiatives tabs
 - `scripts/log.py` records each refresh
 
 Map outlines are from [us-atlas](https://github.com/topojson/us-atlas) (Census Bureau data); city locations are from the [zipcodes](https://www.npmjs.com/package/zipcodes) package.
