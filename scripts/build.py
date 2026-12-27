@@ -66,6 +66,10 @@ def orgkey(n):
   if len(w)>1 and w[0]=='the': w=w[1:]
   while len(w)>1 and w[-1] in ('inc','incorporated','llc','llp','ltd','co','company','corp','corporation'): w=w[:-1]
   return ''.join(w)
+perkey=lambda n,c,s:re.sub(r'[^a-z0-9]','',n.lower().replace('&',' and '))+'|'+citykey(c,s)
+SAME={}   # donors confirmed to be one person across cities
+for q in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'same-donors.json'),encoding='utf-8'))['donors']:
+  for c in q['cities']: SAME[perkey(q['name'],c,q['state']),q['state']]=perkey(q['name'],q['cities'][0],q['state'])
 N={};names=[];cols={k:[] for k in 'fdtcki'}
 for r in d.to_dict('records'):
   org=clean(r['Contributor Company Name']);last,first=clean(r['Contributor Last Name']),clean(r['Contributor First Name'])
@@ -73,7 +77,7 @@ for r in d.to_dict('records'):
   ty=r['Contributor Type'] or 'Unitemized'
   if not nm: nm,city,st,ty='(Not itemized)','','','Unitemized'
   # people: same name in the same city; organizations: same name anywhere, ignoring Inc, LLC, Co and the like
-  k=orgkey(nm) if org else re.sub(r'[^a-z0-9]','',nm.lower().replace('&',' and '))+'|'+citykey(city,st)
+  k=orgkey(nm) if org else SAME.get((perkey(nm,city,st),st),perkey(nm,city,st))
   if k not in N: N[k]=len(names);names.append([Counter(),Counter(),Counter()])
   n=names[N[k]];n[0][nm]+=1;n[1][(city,st)]+=1;n[2][T.index(ty)]+=1
   yr=int(r['Transaction Date'][-4:])

@@ -1,0 +1,6 @@
+{
+  "_help": "Donors confirmed to be the same person although they gave from different cities. Records with this exact name from any of these cities count as one donor.",
+  "donors": [
+    {"name": "Redman, Jordan", "state": "ID", "cities": ["Coeur D'Alene", "Post Falls"]}
+  ]
+}
