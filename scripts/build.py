@@ -67,9 +67,11 @@ def orgkey(n):
   while len(w)>1 and w[-1] in ('inc','incorporated','llc','llp','ltd','co','company','corp','corporation'): w=w[:-1]
   return ''.join(w)
 perkey=lambda n,c,s:re.sub(r'[^a-z0-9]','',n.lower().replace('&',' and '))+'|'+citykey(c,s)
-SAME={}   # donors confirmed to be one person across cities
+SAME={};SHOW={}   # donors confirmed to be the same
 for q in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'same-donors.json'),encoding='utf-8'))['donors']:
-  for c in q['cities']: SAME[perkey(q['name'],c,q['state']),q['state']]=perkey(q['name'],q['cities'][0],q['state'])
+  key=perkey(q['show'],q['city'],q['state']);SHOW[key]=(q['show'],q['city'])
+  for n,cs in q['also'].items():
+    for c in cs: SAME[perkey(n,c,q['state']),q['state']]=key
 N={};names=[];cols={k:[] for k in 'fdtcki'}
 for r in d.to_dict('records'):
   org=clean(r['Contributor Company Name']);last,first=clean(r['Contributor Last Name']),clean(r['Contributor First Name'])
@@ -84,6 +86,8 @@ for r in d.to_dict('records'):
   for a,b in zip('fdtcki',(filer(r,yr),N[k],r['t'],r['c'],r['k'],int(r['Transaction Id']))): cols[a].append(int(b))
 top=lambda c:c.most_common(1)[0][0]
 donors=[[top(n[0]),*top(n[1]),top(n[2])] for n in names]
+for k,(n,c) in SHOW.items():
+  if k in N: donors[N[k]][:2]=[n,c]
 cities=defaultdict(Counter)                        # show each city under its most common spelling
 for n in names:
   for (c,s),k in n[1].items(): cities[citykey(c,s),s][c]+=k

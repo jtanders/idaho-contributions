@@ -1,6 +1,11 @@
 {
-  "_help": "Donors confirmed to be the same person although they gave from different cities. Records with this exact name from any of these cities count as one donor.",
+  "_help": "Donors confirmed to be the same. Every name listed under also, in the listed cities, counts as one donor, shown under show and placed in city. Only exact names are combined (& and 'and' are treated alike).",
   "donors": [
-    {"name": "Redman, Jordan", "state": "ID", "cities": ["Coeur D'Alene", "Post Falls"]}
+    {"show": "Redman, Jordan", "city": "Coeur D'Alene", "state": "ID", "also": {"Redman, Jordan": ["Coeur D'Alene", "Post Falls"]}},
+    {"show": "Nahas, Ronald & Mary", "city": "Eagle", "state": "ID", "also": {"Nahas, Ronald": ["Eagle"], "Nahas, Ron": ["Eagle"], "Nahas, Ron & Mary": ["Eagle"], "Nahas, Ronald & Mary": ["Eagle"]}},
+    {"show": "Williams, Larry & Marianne", "city": "Boise", "state": "ID", "also": {"Williams, Larry": ["Boise"], "Williams, Larry & Marianne": ["Boise"], "Williams, Larry or Marianne": ["Boise"]}},
+    {"show": "Balukoff, AJ & Susie", "city": "Boise", "state": "ID", "also": {"Balukoff, AJ": ["Boise"], "Balukoff, AJ & Susie": ["Boise"]}},
+    {"show": "Harrison, Angela & James", "city": "Garden City", "state": "ID", "also": {"Harrison, Angela & James": ["Garden City"], "Harrison, James & Angela": ["Garden City"]}},
+    {"show": "Larsen, Richard", "city": "Dubois", "state": "ID", "also": {"Larsen, Richard": ["Dubois", "Rexburg"], "Larson, Richard": ["Dubois", "Rexburg"]}}
   ]
 }
