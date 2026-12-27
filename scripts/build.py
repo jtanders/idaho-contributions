@@ -57,14 +57,23 @@ def filer(r,ty):
       fi[key]=len(F);F.append([clean(c['filerName']),'Party committees' if r['Registration Type']=='Central Committee' else 'Ballot measures' if i in ballot else 'PACs','',MAIN.get(i,'') if i in ballot and r['Registration Type']!='Central Committee' else '',(c['politicalParty'] or 'Non-Partisan').replace(' Party',''),0])
   return fi[key]
 T=['Person','Company','Candidate','Political Committee','Central Committee','Self','Unitemized']
+PLACES=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'../site/places.json'),encoding='utf-8'))
+def citykey(c,s):   # same tidying as placeOf in site/app.js
+  c=re.sub(r'\bmt\b\.?','mount',re.sub(r'\bft\b\.?','fort',re.sub(r'\bst\b\.?','saint',c.lower())));c=re.sub(r'[^a-z]','',c)
+  a=PLACES.get(s,{}).get(c);return a if isinstance(a,str) else c
+def orgkey(n):
+  w=re.sub(r'[^a-z0-9 ]','',re.sub(r'\(fe[cd] id.*?\)','',n.lower()).replace('&',' and ').replace('-',' ')).split()
+  if len(w)>1 and w[0]=='the': w=w[1:]
+  while len(w)>1 and w[-1] in ('inc','incorporated','llc','llp','ltd','co','company','corp','corporation'): w=w[:-1]
+  return ''.join(w)
 N={};names=[];cols={k:[] for k in 'fdtcki'}
 for r in d.to_dict('records'):
   org=clean(r['Contributor Company Name']);last,first=clean(r['Contributor Last Name']),clean(r['Contributor First Name'])
   nm=org or clean(last+(', '+first if first else ''));city=clean(r['Contributor Address City']).title();st=r['Contributor Address State'].upper().strip()
   ty=r['Contributor Type'] or 'Unitemized'
   if not nm: nm,city,st,ty='(Not itemized)','','','Unitemized'
-  # people: same name in the same city; organizations: same name anywhere
-  k=re.sub(r'[^a-z0-9]','',nm.lower())+('' if org else '|'+city.lower())
+  # people: same name in the same city; organizations: same name anywhere, ignoring Inc, LLC, Co and the like
+  k=orgkey(nm) if org else re.sub(r'[^a-z0-9]','',nm.lower().replace('&',' and '))+'|'+citykey(city,st)
   if k not in N: N[k]=len(names);names.append([Counter(),Counter(),Counter()])
   n=names[N[k]];n[0][nm]+=1;n[1][(city,st)]+=1;n[2][T.index(ty)]+=1
   yr=int(r['Transaction Date'][-4:])
