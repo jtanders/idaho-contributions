@@ -80,6 +80,11 @@ for r in d.to_dict('records'):
   for a,b in zip('fdtcki',(filer(r,yr),N[k],r['t'],r['c'],r['k'],int(r['Transaction Id']))): cols[a].append(int(b))
 top=lambda c:c.most_common(1)[0][0]
 donors=[[top(n[0]),*top(n[1]),top(n[2])] for n in names]
+cities=defaultdict(Counter)                        # show each city under its most common spelling
+for n in names:
+  for (c,s),k in n[1].items(): cities[citykey(c,s),s][c]+=k
+for q in donors:
+  if q[1]: q[1]=top(cities[citykey(q[1],q[2]),q[2]])
 info=json.load(open(D+'/info.json'))
 o={'asOf':info['extracted'][:10],'years':info['years'],'types':T,'filers':F,'donors':donors,'tx':cols,'measures':MS,'spent':SPENT}
 if len(d)<200000: sys.exit('Far fewer records than expected; not replacing the data')
