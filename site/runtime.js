@@ -10,11 +10,11 @@
   const run = () => {
     queued = false; cache = {};
     listeners.forEach(f => f());
-    drawings.forEach(([name, f]) => document.querySelectorAll(`[data-draw="${name}"]`).forEach(f));
+    drawings.forEach(([name, f]) => document.querySelectorAll(`[data-draw="${name}"]`).forEach(e => { if (!e.closest('[hidden]')) f(e); }));
   };
   const queue = () => { if (!queued) { queued = true; setTimeout(run); } };
   window.dash = {
-    colors: ['light-dark(#2468b8,#6aa5ee)', 'light-dark(#b85c00,#f0964a)', 'light-dark(#177a56,#4fbf93)', 'light-dark(#7a4db3,#b790ea)'],
+    colors: ['#cf6f12', '#6a55c2', '#12a08a', '#a83a6e'],
     params: () => params,
     setParams: p => { params = {...params, ...p}; queue(); },
     resetParams: () => { params = {}; queue(); },

@@ -1,18 +1,21 @@
-const DEF={scope:'Legislature',elect:'',year:'',district:'',office:'',party:'',dtype:'',home:'',rq:'',dq:'',loans:false,group:'district',order:'amount',picks:[],rsort:'big'};
+const DEF={scope:'Legislature',elect:'',year:'',district:'',office:'',party:'',dtype:'',home:'',rq:'',dq:'',loans:false,group:'district',order:'amount',picks:[],rsort:'big',city:'',mapview:'idaho',tab:'overview',tables:[]};
 const P=()=>({...DEF,...dash.params()});
 const TYPES=['Individuals','Companies','Other candidates','PACs','Party committees',"Candidate's own money",'Not itemized'];
 const KIND=['Contribution','Returned','Loan','In-kind'];
 const NODIST='No district (committees)';
 const yearOf=t=>new Date(Date.UTC(2024,0,1+t)).getUTCFullYear();
 const all=(sel,fn)=>document.querySelectorAll(sel).forEach(fn);
+// Donor cities, tidied so spelling variants land on one place: "ID|boise"
+let MAP=null,PLACES=null;
+const placeOf=d=>{if(d.length>4&&d[5]===PLACES)return d[4];let k='';if(d[1]&&d[2]){k=d[1].toLowerCase().replace(/\bst\b\.?/g,'saint').replace(/\bft\b\.?/g,'fort').replace(/\bmt\b\.?/g,'mount').replace(/[^a-z]/g,'');const q=PLACES&&PLACES[d[2]];if(q&&typeof q[k]==='string')k=q[k];k=d[2]+'|'+k}d[4]=k;d[5]=PLACES;return k};
 // Positions of the records that pass the filters
 let memo={};
 function keep(c,p){
-  const id=JSON.stringify([p.scope,p.elect,p.year,p.district,p.office,p.party,p.dtype,p.home,p.rq,p.dq,p.loans]);
+  const id=JSON.stringify([p.scope,p.elect,p.year,p.district,p.office,p.party,p.dtype,p.home,p.rq,p.dq,p.loans,p.city]);
   if(memo.id===id&&memo.c===c)return memo.out;
   const rq=p.rq.trim().toLowerCase(),dq=p.dq.trim().toLowerCase(),x=c.tx;
   const f=c.filers.map(r=>(!p.scope||r[1]===p.scope)&&(!p.elect||r[5]===+p.elect)&&(!p.district||r[2]===p.district)&&(!p.office||r[3]===p.office)&&(!p.party||r[4]===p.party)&&(!rq||r[0].toLowerCase().includes(rq)));
-  const d=c.donors.map(r=>(p.dtype===''||r[3]===+p.dtype)&&(!p.home||(p.home==='in'?r[2]==='ID':r[2]!==''&&r[2]!=='ID'))&&(!dq||r[0].toLowerCase().includes(dq)));
+  const d=c.donors.map(r=>(p.dtype===''||r[3]===+p.dtype)&&(!p.home||(p.home==='in'?r[2]==='ID':p.home==='out'?r[2]!==''&&r[2]!=='ID':r[2]===p.home))&&(!dq||r[0].toLowerCase().includes(dq))&&(!p.city||placeOf(r)===p.city));
   const out=[];
   for(let i=0;i<x.f.length;i++)if(f[x.f[i]]&&d[x.d[i]]&&(p.loans||x.k[i]!==2)&&(!p.year||yearOf(x.t[i])===+p.year))out.push(i);
   memo={id,c,out};return out;
@@ -51,11 +54,11 @@ dash.calc('groups',{inputs:['contrib'],title:'Totals by the chosen comparison',d
     const party=contrib.filers[x.f[i]][4],a=x.c[i];g.total+=a;g[party==='Republican'?'republican':party==='Democratic'?'democratic':'other']+=a}
   return [...m.values()].sort((a,b)=>b.total-a.total).slice(0,400).map(g=>({...g,total:g.total/100,republican:g.republican/100,democratic:g.democratic/100,other:g.other/100}));
 }});
-dash.calc('topdonors',{inputs:['contrib'],title:'Biggest donors',description:'The 15 named donors who gave most under the filters.',fn:(contrib)=>{
+dash.calc('topdonors',{inputs:['contrib'],title:'Biggest donors',description:'The 25 named donors who gave most under the filters.',fn:(contrib)=>{
   if(!contrib)return [];
   const x=contrib.tx,m=new Map();
   for(const i of keep(contrib,P())){const d=x.d[i];if(!named(contrib,d))continue;let g=m.get(d);if(!g)m.set(d,g={total:0,r:new Set()});g.total+=x.c[i];g.r.add(contrib.filers[x.f[i]][0])}
-  return [...m].sort((a,b)=>b[1].total-a[1].total).slice(0,15).map(([d,g])=>({key:String(d),donor:contrib.donors[d][0],place:[contrib.donors[d][1],contrib.donors[d][2]].filter(Boolean).join(', '),recipients:g.r.size,total:g.total/100}));
+  return [...m].sort((a,b)=>b[1].total-a[1].total).slice(0,25).map(([d,g])=>({key:String(d),donor:contrib.donors[d][0],place:[contrib.donors[d][1],contrib.donors[d][2]].filter(Boolean).join(', '),recipients:g.r.size,total:g.total/100}));
 }});
 const chosen=(groups,p)=>{const by=new Map(groups.map(g=>[g.key,g])),t=(p.picks||[]).filter(k=>by.has(k));return (t.length?t:groups.slice(0,3).map(g=>g.key)).map(k=>by.get(k))};
 dash.calc('compare',{inputs:['contrib','groups'],title:'Side by side',description:'Measures for each ticked item.',fn:(contrib,groups)=>{
@@ -81,6 +84,23 @@ const record=(c,i)=>{const x=c.tx,F=c.filers[x.f[i]],D=c.donors[x.d[i]];return {
 const ordered=(c,p)=>{const x=c.tx;return [...keep(c,p)].sort(p.rsort==='new'?(a,b)=>x.t[b]-x.t[a]||x.c[b]-x.c[a]:(a,b)=>x.c[b]-x.c[a])};
 dash.calc('records',{inputs:['contrib'],title:'Individual contributions',description:'The first 25 matching records.',fn:(contrib)=>contrib?ordered(contrib,P()).slice(0,25).map(i=>record(contrib,i)):[]});
 
+// Every chart below works from the same filtered records
+const sums=(c,key,start)=>{const m=new Map();for(const i of keep(c,P())){const k=key(i);if(k==null)continue;let g=m.get(k);if(!g)m.set(k,g=start(i));g.total+=c.tx.c[i]/100}return [...m.values()].sort((a,b)=>b.total-a.total)};
+const MONTHS=[];for(let t=0;t<366*30;t++){const d=new Date(Date.UTC(2024,0,1+t));MONTHS.push((d.getUTCFullYear()-2024)*12+d.getUTCMonth())}
+const window_=(c,p)=>{const last=(+c.asOf.slice(0,4)-2024)*12+ +c.asOf.slice(5,7);return p.year?[(p.year-2024)*12,Math.min((p.year-2024)*12+12,last)]:[0,last]};
+const mKey=k=>(2024+Math.floor(k/12))+'-'+String(k%12+1).padStart(2,'0');
+const side=v=>v==='Republican'?'republican':v==='Democratic'?'democratic':'other';
+dash.calc('partymonths',{inputs:['contrib'],fn:c=>{if(!c)return [];const [a,b]=window_(c,P()),v=Array.from({length:b},(_,k)=>({month:mKey(k),republican:0,democratic:0,other:0,total:0}));
+  for(const i of keep(c,P())){const q=v[MONTHS[c.tx.t[i]]];if(!q)continue;const n=c.tx.c[i]/100;q[side(c.filers[c.tx.f[i]][4])]+=n;q.total+=n}return v.slice(a)}});
+dash.calc('recipients',{inputs:['contrib'],fn:c=>c?sums(c,i=>{const f=c.filers[c.tx.f[i]];return f[0]+'|'+f[1]},i=>{const f=c.filers[c.tx.f[i]];return {name:f[0],party:f[4],race:f[3]?f[3]+', '+f[2].replace('Legislative District','LD'):f[1],total:0}}):[]});
+dash.calc('types',{inputs:['contrib'],fn:c=>c?sums(c,i=>c.donors[c.tx.d[i]][3],i=>({type:c.donors[c.tx.d[i]][3],name:TYPES[c.donors[c.tx.d[i]][3]],total:0})):[]});
+dash.calc('states',{inputs:['contrib'],fn:c=>c?sums(c,i=>c.donors[c.tx.d[i]][2]||null,i=>({name:c.donors[c.tx.d[i]][2],total:0})):[]});
+dash.calc('cities',{inputs:['contrib'],fn:c=>{if(!c)return [];const m=new Map();for(const i of keep(c,P())){const d=c.donors[c.tx.d[i]],k=placeOf(d);if(!k)continue;let g=m.get(k);if(!g)m.set(k,g={key:k,state:d[2],names:new Map(),total:0,who:new Set()});g.total+=c.tx.c[i]/100;g.who.add(c.tx.d[i]);g.names.set(d[1],(g.names.get(d[1])||0)+1)}
+  return [...m.values()].map(g=>({key:g.key,state:g.state,city:[...g.names].sort((a,b)=>b[1]-a[1])[0][0],total:g.total,donors:g.who.size})).map(g=>({...g,name:g.city+', '+g.state})).sort((a,b)=>b.total-a.total)}});
+dash.calc('quarters',{inputs:['contrib','groups'],fn:(c,groups)=>{if(!c||!groups)return [];const p=P(),of=groupOf(c,p.group),[a,b]=window_(c,p),q0=Math.floor(a/3),n=Math.ceil(b/3)-q0,m=new Map(groups.slice(0,15).map(g=>[g.key,{label:g.label,sub:g.sub,total:g.total,v:Array(n).fill(0)}]));
+  for(const i of keep(c,p)){const g=m.get(of(i)[0]);if(!g)continue;const q=Math.floor(MONTHS[c.tx.t[i]]/3)-q0;if(q>=0&&q<n)g.v[q]+=c.tx.c[i]/100}
+  return [...m.values()].map(g=>({...g,first:q0}))}});
+
 const usd=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}),usd2=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}),int=new Intl.NumberFormat('en-US');
 const short=v=>{const a=Math.abs(v),s=v<0?'-$':'$';return a>=1e6?s+(a/1e6).toFixed(a>=1e7?1:2)+'M':a>=1e4?s+Math.round(a/1e3)+'K':a>=1e3?s+(a/1e3).toFixed(1)+'K':s+Math.round(a)};
 const pct=v=>(v*100).toFixed(1)+'%';
@@ -101,6 +121,8 @@ function choices(name,col,first){dash.draw(name,sel=>{const s=dash.data('contrib
   sel.replaceChildren(new Option(first,''),...v.map(o=>new Option(o,o)));sel.value=p[name];sel.disabled=!v.length})}
 dash.draw('year',sel=>{const s=dash.data('contrib'),y=s.status==='ok'?s.data.years.map(String):[];sel.replaceChildren(new Option('All dates',''),...y.map(o=>new Option(o,o)));sel.value=P().year});
 dash.draw('span',e=>{const s=dash.data('contrib'),f=d=>new Date(d+'T00:00:00Z').toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric',timeZone:'UTC'});e.textContent=s.status==='ok'?f(s.data.years[0]+'-01-01')+' through '+f(s.data.asOf):'—'});
+dash.draw('home',sel=>{const s=dash.data('contrib'),v=P().home,list=s.status==='ok'?[...new Set(s.data.donors.map(d=>d[2]))].filter(k=>MAP&&MAP[k]&&k!=='ID').sort((a,b)=>MAP[a][0].localeCompare(MAP[b][0])):[];
+  sel.replaceChildren(new Option('Anywhere',''),new Option('Idaho','in'),new Option('Out of state','out'),...list.map(k=>new Option(MAP[k][0],k)));if(v&&!['in','out',...list].includes(v))sel.add(new Option(v,v));sel.value=v});
 choices('elect',5,'All years');choices('district',2,'All districts');choices('office',3,'All offices');choices('party',4,'All parties');
 
 const PICKABLE={district:'district',recipient:'rq',donor:'dq',office:'office',party:'party',scope:'scope',dtype:'dtype',elect:'elect',year:'year'};
@@ -109,43 +131,139 @@ function drill(g,group){const p=P();let v=g.label;if(group==='dtype')v=String(TY
   if(v===NODIST||v==='Committees')return;
   dash.setParams({[PICKABLE[group]]:v,group:NEXT[group],picks:[],...(group==='scope'?{district:'',office:'',elect:''}:{})})}
 const canDrill=(g,group)=>PICKABLE[group]&&g.label!==NODIST&&g.label!=='Committees'&&g.label!=='(Not itemized)';
-dash.draw('bars',e=>{const s=dash.data('groups'),p=P();if(s.status!=='ok'||!s.data.length)return say(e,s.status,'Nothing matches these filters. Reset them to start over.');
-  const top=s.data.slice(0,45),max=Math.max(1,...top.map(g=>g.total)),rows=p.order==='name'?[...top].sort((a,b)=>natural(a.label,b.label)):top;
-  const on=chosen(s.data,p).map(g=>g.key),ticked=(p.picks||[]).length>0;
-  e.replaceChildren(...rows.map(g=>{const r=el('div','ic-row'),c=el('input');c.type='checkbox';c.checked=ticked&&on.includes(g.key);c.disabled=ticked&&!c.checked&&on.length>=4;c.setAttribute('aria-label','Compare '+g.label);
-    c.onchange=()=>{const cur=ticked?on:[];dash.setParams({picks:c.checked?[...cur,g.key]:cur.filter(k=>k!==g.key)})};
-    const go=canDrill(g,p.group),n=el(go?'button':'span','ic-name',g.label);if(go){n.type='button';n.onclick=()=>drill(g,p.group)}if(g.sub)n.append(' ',el('span','ic-sub',g.sub));
-    const b=el('div','ic-bar');[['republican','--rep'],['democratic','--dem'],['other','--oth']].forEach(([k,col])=>{if(g[k]>0){const q=el('span');q.style.cssText='width:'+(g[k]/max*100)+'%;background:var('+col+')';b.append(q)}});
-    r.append(c,n,b,el('span','ic-num',short(g.total)));return r}));
-  if(s.data.length>45)e.append(el('p','ic-note','Showing the top 45 of '+(s.data.length>=400?'400 or more':s.data.length)+'. Narrow the filters to see the rest.'))});
-dash.draw('topdonors',e=>{const s=dash.data('topdonors');e.replaceChildren(...(s.status==='ok'?s.data:[]).map(r=>{const t=el('tr');t.dataset.key=r.key;const a=el('td'),b=el('button','ic-name',r.donor);b.type='button';b.style.cssText='white-space:normal;padding:0';b.onclick=()=>dash.setParams({dq:r.donor,group:'recipient',picks:[]});a.append(b,el('div','ic-sub',r.place));t.append(a,el('td','ic-num',int.format(r.recipients)),el('td','ic-num',short(r.total)));return t}))});
+// ---- Chart helpers ----
+const NS='http://www.w3.org/2000/svg',svg=(t,a,txt)=>{const n=document.createElementNS(NS,t);for(const k in a)n.setAttribute(k,a[k]);if(txt!=null)n.textContent=txt;return n};
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],mName=m=>MON[+m.slice(5)-1]+' '+m.slice(0,4);
+const PARTY=[['republican','Republican','#e15759'],['democratic','Democratic','#3f74b0'],['other','Other or nonpartisan','#a3a09b']],partyColor=v=>PARTY.find(q=>q[0]===side(v))[2];
+const MAIN='#2b8f88',RAMP=['#dcefec','#aedad3','#74bdb3','#2f807a','#145c57'],ON=['#222','#222','#222','#fff','#fff'];
+Promise.all(['maps.json','places.json'].map(u=>fetch(u).then(r=>{if(!r.ok)throw Error(r.status);return r.json()}))).then(([m,p])=>{IDAHO=m.idaho;MAP=m.us;PLACES=p;dash.setParams({})}).catch(()=>{mapFailed=true;dash.setParams({})});let IDAHO=null,mapFailed=false;
+// One floating tooltip for the whole page; the same details show on hover and keyboard focus
+const tipBox=el('div','ic-tip');tipBox.hidden=true;document.body.append(tipBox);
+const showTip=(x,y,title,rows)=>{tipBox.replaceChildren(el('div','ic-tiph',title),...rows.map(([name,v,col])=>{const r=el('div','ic-tipr'),k=el('span','ic-tipk',name);if(col){const i=el('i','ic-line');i.style.background=col;k.prepend(i)}r.append(k,el('b','',v));return r}));tipBox.hidden=false;
+  const w=tipBox.offsetWidth,h=tipBox.offsetHeight;tipBox.style.left=Math.max(6,x+16+w>innerWidth?x-w-12:x+16)+'px';tipBox.style.top=Math.max(6,Math.min(innerHeight-h-6,y+14))+'px'};
+const hideTip=()=>{tipBox.hidden=true};addEventListener('scroll',hideTip,true);dash.onData(hideTip);
+const hover=(n,title,rows,click)=>{n.addEventListener('pointermove',e=>showTip(e.clientX,e.clientY,title,rows));n.addEventListener('pointerleave',hideTip);n.addEventListener('blur',hideTip);
+  n.addEventListener('focus',()=>{if(!n.matches(':focus-visible'))return;const b=n.getBoundingClientRect();showTip(b.left+b.width/2,b.top+b.height/2,title,rows)});
+  if(click){n.classList.add('ic-go');n.setAttribute('tabindex',0);n.setAttribute('role','button');n.setAttribute('aria-label',title+', '+rows.map(r=>r[0]+' '+r[1]).join(', '));n.addEventListener('click',click);n.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();click()}})}return n};
+const legend=items=>{const k=el('div','ic-leg');items.forEach(([n,c])=>{const o=el('span'),i=el('i','ic-sw');i.style.background=c;o.append(i,n);k.append(o)});return k};
+const grid=(head,rows)=>{const w=el('div','ic-scroll ic-data'),t=el('table','ic-t'),h=el('tr'),b=el('tbody'),th=el('thead');head.forEach((c,i)=>h.append(el('th',i?'ic-num':'',c)));th.append(h);rows.forEach(r=>{const q=el('tr');r.forEach((c,i)=>q.append(el('td',i?'ic-num':'',c)));b.append(q)});t.append(th,b);w.append(t);return w};
+// A chart that can be switched to the numbers behind it
+const chart=(name,src,none,f)=>dash.draw(name,e=>{const s=dash.data(src);if(s.status!=='ok'||!s.data.length)return say(e,s.status,none);f(e,s.data,(P().tables||[]).includes(name))});
+all('[data-table]',b=>{b.onclick=()=>{const t=P().tables||[],k=b.dataset.table;dash.setParams({tables:t.includes(k)?t.filter(q=>q!==k):[...t,k]})}});
+dash.onData(()=>all('[data-table]',b=>{const on=(P().tables||[]).includes(b.dataset.table);b.textContent=on?'Show chart':'View data';b.setAttribute('aria-pressed',on)}));
+const scale=(vals,ticks)=>{const top=Math.max(1,...vals),low=Math.min(0,...vals),raw=(top-low)/ticks,mag=10**Math.floor(Math.log10(raw)),step=[1,2,2.5,5,10].map(k=>k*mag).find(k=>k>=raw);return {step,hi:Math.ceil(top/step)*step,lo:Math.floor(low/step)*step}};
+const axes=(g,o,W,R,L,Y)=>{for(let v=o.lo;v<=o.hi+o.step/2;v+=o.step){g.append(svg('line',{x1:L,x2:W-R,y1:Y(v),y2:Y(v),stroke:Math.abs(v)<o.step/2?'#a8a8a8':'#ececec'}),svg('text',{x:L-8,y:Y(v)+4,'text-anchor':'end',class:'ic-ax'},short(Math.abs(v)<o.step/2?0:v)))}};
+const every=(n,W)=>n<=12?(W<420?3:1):W<520?12:n>48?12:3;
 
+// ---- Overview ----
+chart('timeline','partymonths','No months to show.',(e,d,table)=>{
+  if(table)return e.replaceChildren(grid(['Month','Republican','Democratic','Other','Total'],d.map(r=>[mName(r.month),usd.format(r.republican),usd.format(r.democratic),usd.format(r.other),usd.format(r.total)])));
+  const W=e.clientWidth||600,H=250,L=54,R=6,T=10,B=26,n=d.length,up=d.map(r=>PARTY.reduce((a,q)=>a+Math.max(0,r[q[0]]),0)),dn=d.map(r=>PARTY.reduce((a,q)=>a+Math.min(0,r[q[0]]),0)),o=scale([...up,...dn],4),Y=v=>T+(H-T-B)*(1-(v-o.lo)/(o.hi-o.lo)),band=(W-L-R)/n,bw=Math.min(24,Math.max(3,band*.72));
+  const g=svg('svg',{width:W,height:H,role:'img','aria-label':'Money received each month, split by the recipient\'s party'});axes(g,o,W,R,L,Y);
+  d.forEach((r,i)=>{const x=L+band*i+(band-bw)/2;let a=0,b=0;const q=svg('g',{});q.append(svg('rect',{x:L+band*i,y:T,width:band,height:H-T-B,fill:'transparent',class:'ic-hit'}));
+    for(const [k,,col] of PARTY){const v=r[k];if(!v)continue;const y0=v>0?a:b,y1=y0+v;v>0?a=y1:b=y1;const h=Math.abs(Y(y1)-Y(y0));q.append(svg('rect',{x,y:Math.min(Y(y0),Y(y1)),width:bw,height:Math.max(.5,h>4?h-1.5:h),fill:col}))}
+    hover(q,mName(r.month),[...PARTY.map(([k,name,c])=>[name,usd.format(r[k]),c]),['Total',usd.format(r.total)]]);g.append(q);
+    if(i%every(n,W)===0)g.append(svg('text',{x:L+band*(i+.5),y:H-7,'text-anchor':'middle',class:'ic-ax'},n<=12?MON[+r.month.slice(5)-1]:mName(r.month).replace(' 20'," '")))});
+  e.replaceChildren(legend(PARTY.map(q=>[q[1],q[2]])),g)});
+
+const GROUPS={district:'district',recipient:'candidate or committee',office:'office',party:"recipient's party",scope:'type of race',dtype:'type of donor',donor:'donor',dcity:"donor's city",dstate:"donor's state",elect:'election year',year:'year received'};
+dash.draw('bytitle',e=>{e.textContent=GROUPS[P().group]});
+function bars(e,ticks){const s=dash.data('groups'),p=P();if(s.status!=='ok'||!s.data.length)return say(e,s.status,'Nothing matches these filters. Reset them to start over.');
+  const top=s.data.slice(0,45),max=Math.max(1,...top.map(g=>g.total)),rows=p.order==='name'?[...top].sort((a,b)=>natural(a.label,b.label)):top;
+  const on=chosen(s.data,p).map(g=>g.key),ticked=(p.picks||[]).length>0,keepAt=e.scrollTop;
+  e.replaceChildren(...rows.map(g=>{const r=el('div','ic-row'+(ticks?' ic-tick':'')),j=on.indexOf(g.key);
+    if(ticks){const c=el('input');c.type='checkbox';c.checked=ticked&&j>=0;c.disabled=ticked&&!c.checked&&on.length>=4;c.setAttribute('aria-label','Compare '+g.label);c.onchange=()=>{const cur=ticked?on:[];dash.setParams({picks:c.checked?[...cur,g.key]:cur.filter(k=>k!==g.key)})};r.append(c)}
+    const go=!ticks&&canDrill(g,p.group),n=el(go?'button':'span','ic-name',g.label);if(go){n.type='button';n.onclick=()=>drill(g,p.group)}if(g.sub)n.append(' ',el('span','ic-sub',g.sub));
+    const b=el('div','ic-bar');if(ticks){if(g.total>0){const q=el('span');q.style.cssText='width:'+(g.total/max*100)+'%;background:'+(j>=0?dash.colors[j]:'#cfcfcc');b.append(q)}}
+    else PARTY.forEach(([k,,col])=>{if(g[k]>0){const q=el('span');q.style.cssText='width:'+(g[k]/max*100)+'%;background:'+col;b.append(q)}});
+    r.append(n,b,el('span','ic-num',short(g.total)));hover(r,g.label,[...PARTY.filter(q=>g[q[0]]).map(([k,name,c])=>[name,usd.format(g[k]),c]),['Total',usd.format(g.total)]]);return r}));
+  if(s.data.length>45)e.append(el('p','ic-note','Showing the top 45 of '+(s.data.length>=400?'400 or more':s.data.length)+'. Narrow the filters to see the rest.'));e.scrollTop=keepAt}
+dash.draw('bars',e=>bars(e,false));dash.draw('tickbars',e=>bars(e,true));
+
+// Squarified treemap: area is money, color is party
+function squarify(items,x,y,w,h){const out=[];let rest=items.slice(),sum=rest.reduce((a,b)=>a+b.total,0);const k=w*h/sum;
+  while(rest.length){const s=Math.min(w,h),row=[];let area=0,worst=Infinity;
+    while(rest.length){const a=rest[0].total*k,t=area+a,all_=[...row.map(r=>r.total*k),a],bad=Math.max(...all_.map(v=>Math.max(s*s*v/(t*t),t*t/(s*s*v))));if(bad>worst)break;worst=bad;area=t;row.push(rest.shift())}
+    const th=area/s;let at=0;for(const r of row){const len=r.total*k/th;out.push(w>=h?{r,x,y:y+at,w:th,h:len}:{r,x:x+at,y,w:len,h:th});at+=len}
+    if(w>=h){x+=th;w-=th}else{y+=th;h-=th}}
+  return out}
+chart('treemap','recipients','Nobody to show.',(e,d,table)=>{const pos=d.filter(r=>r.total>0),top=pos.slice(0,40),all_=pos.reduce((a,r)=>a+r.total,0);
+  if(!top.length)return say(e,'ok','Nobody to show.');
+  if(table)return e.replaceChildren(grid(['Candidate or committee','Party','Total'],pos.slice(0,100).map(r=>[r.name,r.party,usd.format(r.total)])));
+  const W=e.clientWidth||400,H=W<420?340:760,g=svg('svg',{width:W,height:H,role:'group','aria-label':'Largest candidates and committees by money raised'});
+  squarify(top,0,0,W,H).forEach(({r,x,y,w,h})=>{const q=svg('g',{}),iw=Math.max(1,w-2),ih=Math.max(1,h-2),share=(r.total/all_*100).toFixed(1)+'%',col=partyColor(r.party);q.append(svg('rect',{x,y,width:iw,height:ih,fill:col,class:'ic-lift'}));
+    const last=r.name.split(',')[0],ink=side(r.party)==='democratic'?'#fff':'#1c1c1c',fits=t=>t.length*6.4+12<iw;
+    if(ih>20){const name=fits(r.name)?r.name:fits(last)?last:'';if(name){q.append(svg('text',{x:x+6,y:y+15,fill:ink,class:'ic-tm'},name));if(ih>36&&fits(short(r.total)))q.append(svg('text',{x:x+6,y:y+30,fill:ink,class:'ic-tm'},short(r.total)))}}
+    hover(q,r.name,[['Raised',usd.format(r.total)],['Share of everything shown',share],['Party',r.party],['Race',r.race]],()=>dash.setParams({rq:r.name,group:'donor',picks:[]}));g.append(q)});
+  e.replaceChildren(legend(PARTY.filter(q=>top.some(r=>side(r.party)===q[0])).map(q=>[q[1],q[2]])),g,el('p','ic-note',(pos.length>40?'The 40 largest of '+int.format(pos.length)+', holding '+pct(top.reduce((a,r)=>a+r.total,0)/all_)+' of the money.':'All '+pos.length+' shown.')+' Click one to see its donors.'))});
+
+// Plain one-color bars
+const simple=(e,d,click,label)=>{const max=Math.max(1,...d.map(r=>r.total)),sum=d.reduce((a,r)=>a+Math.max(0,r.total),0);e.replaceChildren(...d.map(r=>{const q=el('div','ic-row'),go=click&&click(r),n=el(go?'button':'span','ic-name',label?label(r):r.name);if(go){n.type='button';n.onclick=go}
+  const b=el('div','ic-bar'),i=el('span');i.style.cssText='width:'+Math.max(0,r.total/max*100)+'%;background:'+MAIN+'';if(r.total>0)b.append(i);q.append(n,b,el('span','ic-num',short(r.total)));hover(q,label?label(r):r.name,[['Total',usd.format(r.total)],['Share of these',pct(sum?Math.max(0,r.total)/sum:0)]]);return q}))};
+chart('types','types','No donors to show.',(e,d)=>simple(e,d,r=>P().dtype===''&&(()=>dash.setParams({dtype:String(r.type)}))));
+
+// ---- Compare ----
+chart('trend','months','No months to show.',(e,data,table)=>{
+  const c=dash.data('contrib').data,cut=c.asOf.slice(0,7),ser=[];data.filter(r=>r.month<=cut).forEach(r=>{let q=ser.find(o=>o.key===r.key);if(!q)ser.push(q={key:r.key,label:r.label,v:[]});q.v.push(r)});
+  if(!ser.length)return say(e,'ok','No months to show.');
+  if(table)return e.replaceChildren(grid(['Month',...ser.map(q=>q.label)],ser[0].v.map((r,i)=>[mName(r.month),...ser.map(q=>usd.format(q.v[i].total))])));
+  const W=e.clientWidth||600,H=270,n=ser[0].v.length,o=scale(ser.flatMap(q=>q.v.map(r=>r.total)),4),L=54,R=12,T=12,B=26,X=i=>n>1?L+(W-L-R)*i/(n-1):(L+W-R)/2,Y=v=>T+(H-T-B)*(1-(v-o.lo)/(o.hi-o.lo));
+  const g=svg('svg',{width:W,height:H,role:'img','aria-label':'Money received each month for '+ser.map(q=>q.label).join('; ')});axes(g,o,W,R,L,Y);
+  ser[0].v.forEach((r,i)=>{if(i%every(n,W)===0)g.append(svg('text',{x:X(i),y:H-7,'text-anchor':'middle',class:'ic-ax'},n<=12?MON[+r.month.slice(5)-1]:mName(r.month).replace(' 20'," '")))});
+  const cur=svg('line',{y1:T,y2:H-B,stroke:'#888'});cur.style.display='none';g.append(cur);
+  ser.forEach((q,j)=>{g.append(svg('path',{d:q.v.map((r,i)=>(i?'L':'M')+X(i).toFixed(1)+','+Y(r.total).toFixed(1)).join(''),fill:'none',stroke:dash.colors[j],'stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'}),svg('circle',{cx:X(n-1),cy:Y(q.v[n-1].total),r:4,fill:dash.colors[j],stroke:'#fff','stroke-width':2}))});
+  g.onpointermove=ev=>{const px=ev.clientX-g.getBoundingClientRect().left,i=Math.max(0,Math.min(n-1,Math.round((px-L)/(W-L-R)*(n-1))));cur.style.display='';cur.setAttribute('x1',X(i));cur.setAttribute('x2',X(i));showTip(ev.clientX,ev.clientY,mName(ser[0].v[i].month),ser.map((q,j)=>[q.label,usd.format(q.v[i].total),dash.colors[j]]))};
+  g.onpointerleave=()=>{hideTip();cur.style.display='none'};
+  e.replaceChildren(legend(ser.map((q,j)=>[q.label,dash.colors[j]])),g)});
 dash.draw('compare',e=>{const s=dash.data('compare');if(s.status!=='ok'||!s.data.length)return say(e,s.status,'Nothing to compare under these filters.');
   const t=el('table','ic-t ic-cmp'),h=el('tr');h.append(el('th'));s.data.forEach((r,j)=>{const c=el('th'),i=el('i','ic-sw');i.style.background=dash.colors[j];c.append(i,r.label);h.append(c)});const th=el('thead');th.append(h);const b=el('tbody');
-  const line=(name,f)=>{const q=el('tr');q.append(el('td','ic-sub',name));s.data.forEach(r=>{const c=el('td');const v=f(r);if(typeof v==='string')c.textContent=v;else c.append(...v);q.append(c)});b.append(q)};
-  line('Total raised',r=>usd.format(r.total));line('Contributions',r=>int.format(r.count));line('Average contribution',r=>usd.format(r.average));line('Named donors',r=>int.format(r.donors));
-  line('From individuals',r=>pct(r.individuals));line('From companies and PACs',r=>pct(r.companies_pacs));line("Candidates' own money",r=>pct(r.own_money));line('From out of state',r=>pct(r.out_of_state));
+  const line=(name,f,part)=>{const q=el('tr');q.append(el('td','ic-sub',name));const m=part===1?1:Math.max(1,...s.data.map(r=>part?r[part]:0));s.data.forEach((r,j)=>{const c=el('td'),v=f(r);if(Array.isArray(v))c.append(...v);else{c.textContent=v[0]??v;if(typeof v==='string')c.textContent=v;else{c.textContent=v.text;const w=el('div','ic-cell'),i=el('i');i.style.cssText='width:'+Math.max(0,Math.min(1,v.n/m))*100+'%;background:'+dash.colors[j];w.append(i);c.append(w)}}q.append(c)});b.append(q)};
+  line('Total raised',r=>({text:usd.format(r.total),n:r.total}),'total');line('Contributions',r=>({text:int.format(r.count),n:r.count}),'count');line('Average contribution',r=>({text:usd.format(r.average),n:r.average}),'average');line('Named donors',r=>({text:int.format(r.donors),n:r.donors}),'donors');
+  for(const [n,k] of [['From individuals','individuals'],['From companies and PACs','companies_pacs'],["Candidates' own money",'own_money'],['From out of state','out_of_state']])line(n,r=>({text:pct(r[k]),n:r[k]}),1);
   const list=k=>r=>r[k].map(o=>el('div','',o.name+', '+short(o.total)));const g=P().group;
   if(g!=='donor')line('Top donors',list('top_donors'));if(g!=='recipient')line('Top recipients',list('top_recipients'));
   t.append(th,b);e.replaceChildren(t)});
+// Highlight table: darker means more money that quarter
+const breaks=max=>[.03,.1,.3,.6].map(k=>{const v=max*k,m=10**Math.floor(Math.log10(Math.max(1,v)));return Math.max(1,Math.round(v/m)*m)});
+const level=(v,b)=>b.filter(k=>v>=k).length;
+const steps=b=>{const k=el('div','ic-steps');RAMP.forEach((c,i)=>{const o=el('span'),w=el('i');w.style.background=c;o.append(w,i?short(b[i-1])+'+':'under '+short(b[0]));k.append(o)});return k};
+chart('heat','quarters','Nothing to show.',(e,d)=>{const b=breaks(Math.max(1,...d.flatMap(r=>r.v))),t=el('table','ic-heat'),h=el('tr'),th=el('thead'),y=el('tbody'),qn=i=>{const k=d[0].first+i;return 'Q'+(k%4+1)+" '"+(24+Math.floor(k/4))};
+  h.append(el('th'),...d[0].v.map((_,i)=>el('th','',qn(i))),el('th','','Total'));th.append(h);
+  d.forEach(r=>{const q=el('tr'),l=el('td','ic-hl',r.label);l.title=r.label;q.append(l);r.v.forEach((v,i)=>{const c=el('td','',v?short(v):'');if(v>0){const k=level(v,b);c.style.cssText='background:'+RAMP[k]+';color:'+ON[k]}hover(c,r.label,[[qn(i),usd.format(v)]]);q.append(c)});q.append(el('td','ic-ht',short(r.total)));y.append(q)});
+  t.append(th,y);const w=el('div','ic-scroll');w.append(t);e.replaceChildren(steps(b),w)});
 
-const NS='http://www.w3.org/2000/svg',svg=(t,a,txt)=>{const n=document.createElementNS(NS,t);for(const k in a)n.setAttribute(k,a[k]);if(txt!=null)n.textContent=txt;return n};
-const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],mName=m=>MON[+m.slice(5)-1]+' '+m.slice(0,4);
-dash.draw('trend',e=>{const s=dash.data('months');if(s.status!=='ok'||!s.data.length)return say(e,s.status,'No months to show.');
-  const ser=[];s.data.forEach(r=>{let q=ser.find(o=>o.key===r.key);if(!q)ser.push(q={key:r.key,label:r.label,v:[]});q.v.push(r)});
-  const W=e.clientWidth||600,H=250,n=ser[0].v.length,vals=s.data.map(r=>r.total),raw=Math.max(1,...vals)/4,mag=10**Math.floor(Math.log10(raw)),step=[1,2,2.5,5,10].map(k=>k*mag).find(k=>k>=raw),hi=Math.ceil(Math.max(1,...vals)/step)*step,lo=Math.min(0,Math.floor(Math.min(...vals)/step)*step);
-  const L=58,R=12,T=12,B=26,X=i=>L+(W-L-R)*i/(n-1),Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
-  const g=svg('svg',{width:W,height:H,role:'img','aria-label':'Money received each month for '+ser.map(q=>q.label).join('; ')});g.style.display='block';
-  for(let v=lo;v<=hi+step/2;v+=step){const l=svg('line',{x1:L,x2:W-R,y1:Y(v),y2:Y(v)});l.style.stroke='var(--cds-chart-grid)';g.append(l,svg('text',{x:L-8,y:Y(v)+4,'text-anchor':'end',class:'ic-ax'},short(v)))}
-  const every=n<=12?(W<520?3:1):(W<520||n>48?12:6);ser[0].v.forEach((r,i)=>{if(i%every===0)g.append(svg('text',{x:X(i),y:H-6,'text-anchor':i?'middle':'start',class:'ic-ax'},n<=12?MON[i]:mName(r.month)))});
-  ser.forEach((q,j)=>{const l=svg('path',{d:q.v.map((r,i)=>(i?'L':'M')+X(i).toFixed(1)+','+Y(r.total).toFixed(1)).join(''),fill:'none','stroke-width':2,'stroke-linejoin':'round'});l.style.stroke=dash.colors[j];g.append(l)});
-  const cur=svg('line',{y1:T,y2:H-B});cur.style.stroke='var(--cds-chart-reference)';cur.style.display='none';g.append(cur);
-  const key=el('div','ic-leg');key.style.marginTop='8px';ser.forEach((q,j)=>{const o=el('span'),i=el('i','ic-sw');i.style.background=dash.colors[j];o.append(i,q.label);key.append(o)});
-  const tip=el('div','ic-tip');tip.hidden=true;const box=el('div');box.style.position='relative';box.append(g,tip);
-  g.onpointermove=ev=>{const px=ev.clientX-g.getBoundingClientRect().left,i=Math.max(0,Math.min(n-1,Math.round((px-L)/(W-L-R)*(n-1))));cur.style.display='';cur.setAttribute('x1',X(i));cur.setAttribute('x2',X(i));
-    tip.replaceChildren(el('b','',mName(ser[0].v[i].month)),...ser.map(q=>el('div','',q.label+': '+usd.format(q.v[i].total))));tip.hidden=false;const w=tip.offsetWidth;tip.style.left=Math.max(0,X(i)+12+w>W?X(i)-w-12:X(i)+12)+'px';tip.style.top='8px'};
-  g.onpointerleave=()=>{tip.hidden=true;cur.style.display='none'};
-  e.replaceChildren(key,box)});
+// ---- Donors ----
+chart('map','cities','No donor locations to show.',(e,d,table)=>{const p=P(),only=p.home&&!['in','ID'].includes(p.home),id=!only&&p.mapview==='idaho'||p.home==='in',total=dash.data('summary').data[0].total;
+  all('[data-mapview]',b=>b.setAttribute('aria-pressed',(b.dataset.mapview==='idaho')===id));
+  const pos=d.filter(r=>r.total>0&&(r.state==='ID')===id);
+  if(table)return e.replaceChildren(grid(['City','Donors','Total'],pos.slice(0,200).map(r=>[r.name,int.format(r.donors),usd.format(r.total)])));
+  if(!MAP)return say(e,mapFailed?'error':'loading');
+  const spot=r=>{const q=PLACES[r.state]&&PLACES[r.state][r.key.split('|')[1]];return q?id?q.slice(0,2):q.slice(-2):null};
+  const dots=pos.map(r=>({r,at:spot(r)})).filter(o=>o.at),W=id?IDAHO.w:975,H=id?IDAHO.h:610,room=e.clientWidth||600,k=Math.min(room/W,(id?765:600)/H),u=1/k,max=Math.max(1,...dots.map(o=>o.r.total)),big=(id?46:34)*Math.min(1,k*(id?1.1:1.6))*u,rad=v=>Math.max(1.8*u,big*Math.sqrt(v/max));
+  const g=svg('svg',{viewBox:`0 0 ${W} ${H}`,width:W*k,height:H*k,role:'group','aria-label':'Bubble map of money by donor\'s city'});g.style.margin='0 auto';g.style.overflow='visible';
+  if(id)IDAHO.counties.forEach(([n,path])=>{const c=svg('path',{d:path,fill:'#efefec',stroke:'#fff','stroke-width':1.2*u});g.append(c)});
+  else{const st=new Map(dash.data('states').data.map(r=>[r.name,r.total]));for(const q in MAP){const v=st.get(q)||0,c=svg('path',{d:MAP[q][1],fill:p.home===q?'#dfeeec':q==='ID'?'#d9d9d5':'#efefec',stroke:'#fff','stroke-width':1.2*u,class:'ic-land'});hover(c,MAP[q][0],[['Total',usd.format(v)]],v>0&&p.home!==q?()=>dash.setParams({home:q==='ID'?'in':q,city:'',mapview:q==='ID'?'idaho':'us',picks:[]}):null);g.append(c)}}
+  dots.forEach(({r,at},i)=>{const q=svg('g',{}),R=rad(r.total);q.append(svg('circle',{cx:at[0],cy:at[1],r:Math.max(R,5*u),fill:'transparent'}),svg('circle',{cx:at[0],cy:at[1],r:R,fill:MAIN,'fill-opacity':.55,stroke:'#fff','stroke-width':1*u,class:'ic-dot'}));
+    hover(q,r.name,[['Total',usd.format(r.total)],['Donors',int.format(r.donors)],['Share of all money shown',pct(total>0?r.total/total:0)]],p.city===r.key?null:()=>dash.setParams({city:r.key,picks:[]}));if(i>40)q.setAttribute('tabindex',-1);g.append(q)});
+  // Name the biggest places where the names don't collide
+  const boxes=[],fs=11.5*u;for(const {r,at} of dots.slice(0,id?16:14)){const R=rad(r.total),w=r.city.length*6.2*u,h=13*u;for(const [x,y] of [[at[0]+R+4*u,at[1]+4*u],[at[0]-R-4*u-w,at[1]+4*u],[at[0]-w/2,at[1]-R-4*u],[at[0]-w/2,at[1]+R+12*u]]){const b=[x,y-h,x+w,y+2*u];if(b[0]<0||b[2]>W||b[1]<0||b[3]>H||boxes.some(o=>b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1])||dots.slice(0,14).some(o=>{const q=rad(o.r.total)*.8;return o.r!==r&&o.at[0]+q>b[0]&&o.at[0]-q<b[2]&&o.at[1]+q>b[1]&&o.at[1]-q<b[3]}))continue;boxes.push(b);const t=svg('text',{x,y,class:'ic-ml'},r.city);t.style.fontSize=fs+'px';t.style.strokeWidth=3*u+'px';g.append(t);break}}
+  const key=el('div','ic-size'),nice=v=>{const m=10**Math.floor(Math.log10(v));return Math.max(1,Math.floor(v/m)*m)};[...new Set([nice(max/4),nice(max/40)])].forEach(v=>{const R=rad(v)*k,o=el('span'),c=svg('svg',{width:R*2+2,height:R*2+2});c.append(svg('circle',{cx:R+1,cy:R+1,r:R,fill:MAIN,'fill-opacity':.55}));o.append(c,short(v));key.append(o)});
+  const missing=pos.filter(r=>!spot(r)).reduce((a,r)=>a+r.total,0);
+  const wrap=el('div','ic-map'+(id?' ic-idaho':''));wrap.append(key,g);e.replaceChildren(wrap,el('p','ic-note','Bubble area shows money given from each city'+(id?' in Idaho':' outside Idaho, on its own scale')+'. '+(missing>=1?short(missing)+' came from places that couldn\'t be put on the map. ':'')+'Click a bubble to filter to it.'))});
+all('[data-mapview]',b=>{b.onclick=()=>{const v=b.dataset.mapview,h=P().home;dash.setParams({mapview:v,...(v==='idaho'?(h&&h!=='in'?{home:'',city:''}:{}):h==='in'?{home:''}:{})})}});
+chart('outstates','states','No donor locations to show.',(e,d)=>{const o=d.filter(r=>r.name!=='ID'&&r.total>0).slice(0,12);o.length?simple(e,o,r=>MAP&&MAP[r.name]&&P().home!==r.name&&(()=>dash.setParams({home:r.name,picks:[]})),r=>MAP&&MAP[r.name]?MAP[r.name][0]:r.name):say(e,'ok','Nothing from outside Idaho under these filters.')});
+chart('cities','cities','No donor locations to show.',(e,d)=>simple(e,d.filter(r=>r.total>0).slice(0,+e.dataset.max||15),r=>P().city!==r.key&&(()=>dash.setParams({city:r.key,picks:[]}))));
+dash.draw('topdonors',e=>{const s=dash.data('topdonors'),d=s.status==='ok'?s.data:[],max=Math.max(1,...d.map(r=>r.total));e.replaceChildren(...d.map((r,i)=>{const t=el('tr');const a=el('td'),b=el('button','ic-name ic-wrap',r.donor);b.type='button';b.onclick=()=>dash.setParams({dq:r.donor,group:'recipient',tab:'overview',picks:[]});a.append(b);
+  const c=el('td','ic-barcell'),q=el('div','ic-bar'),f=el('span');f.style.cssText='width:'+Math.max(0,r.total/max*100)+'%;background:'+MAIN+'';q.append(f);c.append(q);t.append(el('td','ic-sub',i+1),a,el('td','ic-sub',r.place),el('td','ic-num',int.format(r.recipients)),c,el('td','ic-num',usd.format(r.total)));return t}))});
+
+// ---- Tabs and the list of filters in use ----
+const TABS=['overview','compare','donors','records'];
+const tabs=()=>all('[role=tab]',b=>{const on=b.dataset.tab===P().tab;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;document.getElementById(b.dataset.tab).hidden=!on});
+dash.onData(tabs);
+all('[role=tab]',b=>{b.onclick=()=>dash.setParams({tab:b.dataset.tab});b.onkeydown=e=>{const s=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(!s)return;const n=TABS[(TABS.indexOf(b.dataset.tab)+s+4)%4];dash.setParams({tab:n});document.querySelector('[data-tab='+n+']').focus()}});
+dash.draw('chips',e=>{const p=P(),v={elect:p.elect&&'Election year '+p.elect,year:p.year&&'Received in '+p.year,district:p.district,office:p.office,party:p.party,dtype:p.dtype!==''&&TYPES[p.dtype],home:p.home&&'Donors in: '+(p.home==='in'?'Idaho':p.home==='out'?'other states':MAP&&MAP[p.home]?MAP[p.home][0]:p.home),city:p.city&&(()=>{const c=dash.data('cities').data.find(r=>r.key===p.city);return 'City: '+(c?c.name:p.city.split('|')[1])})(),rq:p.rq&&'Raised by "'+p.rq+'"',dq:p.dq&&'Donor "'+p.dq+'"',loans:p.loans&&'Loans included'};
+  e.replaceChildren(...Object.keys(v).filter(k=>v[k]).map(k=>{const b=el('button','ic-chip',v[k]);b.type='button';b.append(el('span','','×'));b.setAttribute('aria-label','Remove filter: '+v[k]);b.onclick=()=>{all('[data-p='+k+'][type=search]',i=>{i.value=''});dash.setParams({[k]:DEF[k],picks:[]})};return b}))});
+if(innerWidth<700)document.getElementById('filterbox').open=false;
 dash.draw('records',e=>{const s=dash.data('records');e.replaceChildren(...(s.status==='ok'?s.data:[]).map(r=>{const t=el('tr');t.dataset.key=r.id;t.append(el('td','ic-num',r.date),el('td','',r.donor),el('td','',r.city),el('td','',r.recipient),el('td','',r.race),el('td','',r.kind),el('td','ic-num',usd2.format(r.amount)));t.firstChild.style.textAlign='left';return t}))});
 
 // Controls
@@ -154,7 +272,7 @@ all('.ic [data-p]',c=>{const k=c.dataset.p;let wait;
   if(c.type==='search')c.addEventListener('input',()=>{clearTimeout(wait);wait=setTimeout(()=>dash.setParams({[k]:c.value,picks:[]}),300)});
   else c.addEventListener('change',()=>{const v=c.type==='checkbox'?c.checked:c.value;
     dash.setParams(k==='scope'?{scope:v,district:'',office:'',party:'',elect:'',group:HOME[v],picks:[]}:k==='group'?{group:v,picks:[]}:{[k]:v})})});
-all('#reset',b=>b.addEventListener('click',()=>{all('.ic input[type=search]',i=>{i.value=''});dash.resetParams()}));
+all('#reset',b=>b.addEventListener('click',()=>{const {tab,tables,mapview}=P();all('.ic input[type=search]',i=>{i.value=''});dash.resetParams();dash.setParams({tab,tables,mapview})}));
 all('#clearpicks',b=>b.addEventListener('click',()=>dash.setParams({picks:[]})));
 dash.onData(()=>{const p=P();all('.ic [data-p]',c=>{if(c.hasAttribute('data-draw')||(c===document.activeElement&&c.type==='search'))return;if(c.type==='checkbox')c.checked=p[c.dataset.p];else c.value=p[c.dataset.p]});all('#clearpicks',b=>{b.hidden=!(p.picks||[]).length})});
 all('#csv',b=>b.addEventListener('click',async()=>{const s=dash.data('contrib');if(s.status!=='ok')return;let ok=true;b.disabled=true;

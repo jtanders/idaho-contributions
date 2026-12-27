@@ -9,12 +9,9 @@
 </head>
 <body>
 <div class="ic">
-<header>
-  <h1 class="ic-h1" id="title">Idaho campaign contributions</h1>
-  <p class="ic-lede"><b data-draw="scopeName">—</b> took in <b data-draw="kTotal" data-source="summary" data-field="total" data-row="0">—</b> under these filters. <span data-draw="leader" data-source="groups">—</span></p>
-  <p class="ic-note">Money received <span data-draw="span">—</span>, from the Idaho Secretary of State's current Sunshine portal.</p>
-</header>
-
+<header class="ic-top"><div><h1 class="ic-h1" id="title">Idaho campaign contributions</h1>
+<p class="ic-note">Money received <span data-draw="span">—</span>, from the Idaho Secretary of State's Sunshine portal</p></div></header>
+<details id="filterbox" class="ic-shelf" open><summary>Filters</summary>
 <section class="ic-filters" id="filters" aria-label="Filters">
   <label class="ic-f">Money raised by<select class="dash-select" id="f-scope" data-p="scope"><option value="Legislature">Legislative candidates</option><option value="Statewide">Statewide candidates</option><option value="County">County candidates</option><option value="City">City candidates</option><option value="Judicial">Judicial candidates</option><option value="Other local">Schools and other local</option><option value="PACs">PACs</option><option value="Party committees">Party committees</option><option value="">Everyone</option></select></label>
   <label class="ic-f">Election year<select class="dash-select" id="f-elect" data-p="elect" data-draw="elect" data-source="contrib"></select></label>
@@ -23,52 +20,57 @@
   <label class="ic-f">Office<select class="dash-select" id="f-office" data-p="office" data-draw="office" data-source="contrib"></select></label>
   <label class="ic-f">Recipient's party<select class="dash-select" id="f-party" data-p="party" data-draw="party" data-source="contrib"></select></label>
   <label class="ic-f">Type of donor<select class="dash-select" id="f-dtype" data-p="dtype"><option value="">All donors</option><option value="0">Individuals</option><option value="1">Companies</option><option value="3">PACs</option><option value="4">Party committees</option><option value="2">Other candidates</option><option value="5">Candidate's own money</option><option value="6">Not itemized</option></select></label>
-  <label class="ic-f">Donor location<select class="dash-select" id="f-home" data-p="home"><option value="">Anywhere</option><option value="in">Idaho</option><option value="out">Out of state</option></select></label>
+  <label class="ic-f">Donor location<select class="dash-select" id="f-home" data-p="home" data-draw="home"></select></label>
   <label class="ic-f">Candidate or committee<input type="search" id="f-rq" data-p="rq" placeholder="Last, first"></label>
   <label class="ic-f">Donor name<input type="search" id="f-dq" data-p="dq" placeholder="Name or company"></label>
+  <label class="ic-f">Break down by<select class="dash-select" id="f-group" data-p="group"><option value="district">District</option><option value="recipient">Candidate or committee</option><option value="office">Office</option><option value="party">Recipient's party</option><option value="scope">Type of race</option><option value="dtype">Type of donor</option><option value="donor">Donor</option><option value="dcity">Donor's city</option><option value="dstate">Donor's state</option><option value="elect">Election year</option><option value="year">Year received</option></select></label>
   <label class="ic-chk"><input type="checkbox" id="f-loans" data-p="loans"> Include loans</label>
   <button class="ic-btn" id="reset" type="button">Reset filters</button>
 </section>
-
-<section class="ic-kpis" id="figures">
-  <div class="ic-k" id="k-n"><div class="ic-note">Contributions logged</div><div class="ic-kv dash-skeleton" data-draw="kN" data-source="summary" data-field="count" data-row="0">—</div></div>
-  <div class="ic-k" id="k-d"><div class="ic-note">Named donors</div><div class="ic-kv dash-skeleton" data-draw="kD" data-source="summary" data-field="donors" data-row="0">—</div></div>
-  <div class="ic-k" id="k-r"><div class="ic-note">Candidates and committees</div><div class="ic-kv dash-skeleton" data-draw="kR" data-source="summary" data-field="recipients" data-row="0">—</div></div>
-  <div class="ic-k" id="k-o"><div class="ic-note">From out of state</div><div class="ic-kv dash-skeleton" data-draw="kO" data-source="summary" data-field="out_share" data-row="0">—</div></div>
+</details>
+<div class="ic-chips" data-draw="chips"></div>
+<nav class="ic-tabs" role="tablist" aria-label="Views">
+<button type="button" role="tab" data-tab="overview" aria-controls="overview" aria-selected="true">Overview</button><button type="button" role="tab" data-tab="compare" aria-controls="compare">Compare</button><button type="button" role="tab" data-tab="donors" aria-controls="donors">Donors</button><button type="button" role="tab" data-tab="records" aria-controls="records">Records</button></nav>
+<p class="ic-lede"><b data-draw="scopeName">—</b>. <span data-draw="leader">—</span></p>
+<section class="ic-kpis" id="figures" aria-label="Totals">
+<div class="ic-k"><div class="ic-kl">Total raised</div><div class="ic-kv" data-draw="kTotal">—</div></div><div class="ic-k"><div class="ic-kl">Contributions</div><div class="ic-kv" data-draw="kN">—</div></div><div class="ic-k"><div class="ic-kl">Named donors</div><div class="ic-kv" data-draw="kD">—</div></div><div class="ic-k"><div class="ic-kl">Candidates and committees</div><div class="ic-kv" data-draw="kR">—</div></div><div class="ic-k"><div class="ic-kl">From out of state</div><div class="ic-kv" data-draw="kO">—</div></div>
 </section>
-
-<div class="ic-two">
-<section id="ranking" data-embeddable>
-  <div class="ic-head"><div><h2 class="ic-h2" id="ranking-title">Who raised what</h2><p class="ic-note">Tick up to four to compare below. Click a name to filter to it.</p></div>
-    <div class="ic-ctl"><label class="ic-f">Compare by<select class="dash-select" id="f-group" data-p="group"><option value="district">District</option><option value="recipient">Candidate or committee</option><option value="office">Office</option><option value="party">Recipient's party</option><option value="scope">Type of race</option><option value="dtype">Type of donor</option><option value="donor">Donor</option><option value="dcity">Donor's city</option><option value="dstate">Donor's state</option><option value="elect">Election year</option><option value="year">Year received</option></select></label>
-    <label class="ic-f">Order<select class="dash-select" id="f-order" data-p="order"><option value="amount">Most money</option><option value="name">Name or number</option></select></label></div></div>
-  <div class="ic-leg" aria-label="Bar colors show the recipient's party"><span><i class="ic-sw" style="background:var(--rep)"></i>Republican</span><span><i class="ic-sw" style="background:var(--dem)"></i>Democratic</span><span><i class="ic-sw" style="background:var(--oth)"></i>Other or nonpartisan</span></div>
-  <div data-draw="bars" data-source="groups" style="min-height:300px"></div>
-</section>
-<section id="donors" data-embeddable>
-  <div class="ic-head"><div><h2 class="ic-h2" id="donors-title">Biggest donors</h2><p class="ic-note">Within the filters above. Click a name to see where it went.</p></div></div>
-  <table class="ic-t" data-source="topdonors" data-row-key="key"><thead><tr><th data-field="donor">Donor</th><th class="ic-num" data-field="recipients">Recipients</th><th class="ic-num" data-field="total">Total</th></tr></thead><tbody data-draw="topdonors"></tbody></table>
-</section>
+<div class="ic-pane" id="overview" role="tabpanel">
+<section class="ic-card"><div class="ic-head"><div><h2 class="ic-h2">Where the money comes from</h2><p class="ic-note">By donor's city</p></div><div class="ic-ctl"><span class="ic-seg" role="group" aria-label="Map area"><button type="button" data-mapview="idaho">Idaho</button><button type="button" data-mapview="us">Outside Idaho</button></span><button class="ic-link" type="button" data-table="map">View data</button></div></div><div data-draw="map"></div></section>
+<div class="ic-stack">
+<section class="ic-card "><div class="ic-head"><div><h2 class="ic-h2">Money received by month</h2><p class="ic-note">Split by the recipient's party</p></div><button class="ic-link" type="button" data-table="timeline">View data</button></div><div class="ic-chart" data-draw="timeline"></div></section>
+<section class="ic-card "><div class="ic-head"><div><h2 class="ic-h2">Who gives</h2><p class="ic-note">By type of donor. Click one to filter to it</p></div></div><div class="ic-list" data-draw="types"></div></section>
+<section class="ic-card"><div class="ic-head"><div><h2 class="ic-h2">Top cities</h2><p class="ic-note">Click one to filter to it</p></div></div><div class="ic-list" data-draw="cities" data-max="8"></div></section>
 </div>
+<section class="ic-card "><div class="ic-head"><div><h2 class="ic-h2">Money raised by <span data-draw="bytitle">district</span></h2><p class="ic-note">Click a name to filter to it</p></div><div class="ic-ctl"><label class="ic-f">Order<select class="dash-select" id="f-order" data-p="order"><option value="amount">Most money</option><option value="name">Name or number</option></select></label></div></div><div class="ic-leg"><span><i class="ic-sw" style="background:#e15759"></i>Republican</span><span><i class="ic-sw" style="background:#3f74b0"></i>Democratic</span><span><i class="ic-sw" style="background:#a3a09b"></i>Other or nonpartisan</span></div><div class="ic-list ic-tall" data-draw="bars"></div></section>
+<section class="ic-card "><div class="ic-head"><div><h2 class="ic-h2">Who raised the most</h2><p class="ic-note">Bigger box, more money</p></div><button class="ic-link" type="button" data-table="treemap">View data</button></div><div class="" data-draw="treemap"></div></section>
+</div>
+<div class="ic-pane" id="compare" role="tabpanel" hidden>
+<section class="ic-card "><div class="ic-head"><div><h2 class="ic-h2">Pick up to four</h2><p class="ic-note">By <span data-draw="bytitle">district</span>. Shows the top three until you tick something</p></div><button class="ic-btn" id="clearpicks" type="button">Clear ticks</button></div><div class="ic-list ic-tall" data-draw="tickbars"></div></section>
+<div class="ic-stack">
+<section class="ic-card "><div class="ic-head"><div><h2 class="ic-h2">Money received by month</h2></div><button class="ic-link" type="button" data-table="trend">View data</button></div><div class="ic-chart" data-draw="trend"></div></section>
+<section class="ic-card "><div class="ic-head"><div><h2 class="ic-h2">Side by side</h2></div></div><div class="ic-scroll" data-draw="compare"></div></section>
+</div>
+<section class="ic-card ic-wide"><div class="ic-head"><div><h2 class="ic-h2">Money by quarter</h2><p class="ic-note">Darker means more money. Top 15 by <span data-draw="bytitle">district</span></p></div></div><div class="" data-draw="heat"></div></section>
+</div>
+<div class="ic-pane" id="donors" role="tabpanel" hidden>
 
-<section id="compare" data-embeddable>
-  <div class="ic-head"><div><h2 class="ic-h2" id="compare-title">Side by side</h2><p class="ic-note">Shows what you ticked, or the top three until you tick something.</p></div><button class="ic-btn" id="clearpicks" type="button">Clear ticks</button></div>
-  <div class="ic-scroll" data-draw="compare" data-source="compare" style="min-height:260px"></div>
-  <h2 class="ic-h2" id="trend-title" style="margin-top:24px">Money received each month</h2>
-  <div class="ic-chart" data-draw="trend" data-source="months"></div>
-</section>
-
-<section id="records">
+<section class="ic-card "><div class="ic-head"><div><h2 class="ic-h2">Biggest donors</h2><p class="ic-note">Click a name to see where the money went</p></div></div><div class="ic-scroll"><table class="ic-t ic-don"><thead><tr><th></th><th>Donor</th><th>From</th><th class="ic-num">Recipients</th><th></th><th class="ic-num">Total</th></tr></thead><tbody data-draw="topdonors"></tbody></table></div></section>
+<div class="ic-stack"><section class="ic-card "><div class="ic-head"><div><h2 class="ic-h2">Top states outside Idaho</h2></div></div><div class="ic-list" data-draw="outstates"></div></section>
+<section class="ic-card "><div class="ic-head"><div><h2 class="ic-h2">Top cities</h2></div></div><div class="ic-list" data-draw="cities"></div></section>
+</div></div>
+<div class="ic-pane" id="records" role="tabpanel" hidden>
+<section class="ic-card ic-wide">
   <div class="ic-head"><div><h2 class="ic-h2" id="records-title">Individual contributions</h2><p class="ic-note">Showing <span data-draw="shown">—</span> of <span data-draw="matching" data-source="summary" data-field="rows" data-row="0">—</span> matching records. The download has all of them.</p></div>
     <div class="ic-ctl"><label class="ic-f">Order<select class="dash-select" id="f-rsort" data-p="rsort"><option value="big">Largest first</option><option value="new">Newest first</option></select></label><button class="ic-btn" id="csv" type="button">Download as CSV</button></div></div>
   <p class="ic-note" id="csvfail" hidden>The download didn't go through.</p>
   <div class="ic-scroll"><table class="ic-t ic-rec" data-source="records" data-row-key="id"><thead><tr><th data-field="date">Date</th><th data-field="donor">Donor</th><th data-field="city">From</th><th data-field="recipient">Given to</th><th data-field="race">Race</th><th data-field="kind">Kind</th><th class="ic-num" data-field="amount">Amount</th></tr></thead><tbody data-draw="records"></tbody></table></div>
-</section>
-
+</section></div>
 <details id="notes"><summary>How these figures are counted</summary>
 <p>Totals are cash and in-kind contributions, less money returned to donors. Interest is left out. Loans count only when you tick "Include loans". Totals may differ from the portal's own candidate totals, which include loans and other receipts.</p>
 <p>Under "Everyone", money can count twice: once when a donor gives to a PAC and again when that PAC gives to a candidate.</p>
 <p>The state's contribution file has no district, so each contribution is matched to a district, office and party through the state's candidate list. PACs and party committees have no district.</p>
+<p>The map places each donor at the center of the city they listed, never at an address. Common misspellings are matched to the right city; places that can't be matched are left off the map but stay in every total.</p>
 <p>Donors are matched by name and city, or by name alone for companies and committees. Someone listed under two spellings counts as two donors.</p>
 </details>
 <footer class="ic-note">Unofficial. Not affiliated with the Idaho Secretary of State. Source: <a href="https://sunshine.voteidaho.gov/public/cf/downloads">Sunshine bulk data</a>. Check the portal before relying on a figure.</footer>
